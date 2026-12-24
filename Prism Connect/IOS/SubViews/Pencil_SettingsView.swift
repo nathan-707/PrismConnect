@@ -82,10 +82,18 @@ struct Pencil_SettingsView: View {
             // On/Off Times Section (Always visible, but disabled when offline)
             Section(header: Text("On/Off Times")) {
                 if !prismSessionManager.autoOff {
+                    
+#if os(iOS)
+
+                    
                     OnTimePicker()
                         .disabled(!isConnected)
+                    
+                    
                     OffTimePicker()
                         .disabled(!isConnected)
+                    
+                    #endif
                 }
                 
                 // Show the internet setup note if not connected

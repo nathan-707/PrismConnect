@@ -144,10 +144,7 @@ class ClockSessionManager: NSObject, ObservableObject {
         }
     }
     
-    /// Called from every write guard when the peripheral or characteristic isn't usable.
-    /// This used to just print and return, so all 11 call sites silently dropped their
-    /// command while logging that they were reconnecting. It now actually bounces the link
-    /// and reconnects, throttled so a burst of failed writes can't cause a reconnect storm.
+  
     func disconnectAndRetry() {
         print("Cannot write: peripheral or characteristic unavailable. Attempting reconnect...")
 
@@ -242,6 +239,8 @@ class ClockSessionManager: NSObject, ObservableObject {
     @Published var ignoreAlerts: Bool = false
     @Published var disableAlertFlashing: Bool = false
     @Published var autoBrightnessOn: Bool = false
+    @Published var dimWhenDark: Bool = false
+    @Published var supportsDimWhenDark: Bool = false
     @Published var tourInterval: Int = 15
     @Published var onTime: Int = 1
     @Published var offTime: Int = 1
@@ -374,6 +373,13 @@ class ClockSessionManager: NSObject, ObservableObject {
         semiAutoTurnOff = (update.semi != 0)
         brightness = update.br
         autoBrightnessOn = (update.aBr != 0)
+        if let dwd = update.dWD {
+            supportsDimWhenDark = true
+            dimWhenDark = (dwd != 0)
+        } else {
+            supportsDimWhenDark = false
+            dimWhenDark = false
+        }
         sleepTimer = update.sTi
         sleepTimerOn = (update.sTon != 0)
 
@@ -1304,11 +1310,7 @@ extension ClockSessionManager: CBPeripheralDelegate {
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         #if os(iOS)
-            // REMOVED (iOS 27 fix): finishAuthorization used to run here, on every single
-            // characteristic update. That made authorization depend on the accessory
-            // answering — which is exactly the round trip that timed out — and it also
-            // re-authorized an already-authorized accessory forever after, throwing each
-            // time. Authorization now happens in didDiscoverServices.
+            
 
             if characteristic.uuid == CBUUID(string: Self.clockUpdateCharacteristicUUID) {
                 guard let data = characteristic.value else { return }
