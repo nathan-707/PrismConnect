@@ -16,6 +16,7 @@
 
 import SwiftUI
 
+#if os(iOS)
 
     struct Pencil_PickEffectView: View {
         @EnvironmentObject private var prismSessionManager: ClockSessionManager
@@ -154,3 +155,5 @@ import SwiftUI
         }
     }
 
+
+#endif

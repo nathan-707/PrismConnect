@@ -123,6 +123,7 @@ struct ClockSettings: Codable, Equatable {
     var sTon: Int  // sleep timer is on bool.
     var loc: String?
     var gW: Int?
+    var dWD: Int?  // nil when connected to older firmware
 }
 
 struct PencilHolderSettings: Codable, Equatable {

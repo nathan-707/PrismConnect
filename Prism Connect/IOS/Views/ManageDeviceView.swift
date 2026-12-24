@@ -1,5 +1,7 @@
 import SwiftUI
 
+#if os(iOS)
+
 struct ManageDeviceView: View {
     @EnvironmentObject var prismSessionManager: ClockSessionManager
 
@@ -47,3 +49,5 @@ struct ManageDeviceView: View {
         .padding()
     }
 }
+
+#endif

@@ -9,29 +9,119 @@
 
     import SwiftUI
 
+    private enum DimmingMode: String, Identifiable {
+        case manual
+        case roomDark
+        case darkOutside
+
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .manual:
+                return "Manual"
+            case .roomDark:
+                return "Room Dark"
+            case .darkOutside:
+                return "Dark Out"
+            }
+        }
+
+        var description: String {
+            switch self {
+            case .manual:
+                return "Set a fixed brightness level below."
+            case .roomDark:
+                return "Dims when the clock's light sensor detects a dark room."
+            case .darkOutside:
+                return "Dims when it's dark outside at your home weather location."
+            }
+        }
+    }
+
     struct ClockSettingsView: View {
         @EnvironmentObject private var prismSessionManager: ClockSessionManager
         @State var stepWatch: Float = 0.1
+
+        private var availableDimmingModes: [DimmingMode] {
+            if prismSessionManager.supportsDimWhenDark {
+                return [.manual, .roomDark, .darkOutside]
+            }
+            return [.manual, .roomDark]
+        }
+
+        private var currentDimmingMode: DimmingMode {
+            if prismSessionManager.supportsDimWhenDark
+                && prismSessionManager.dimWhenDark
+            {
+                return .darkOutside
+            }
+            if prismSessionManager.autoBrightnessOn {
+                return .roomDark
+            }
+            return .manual
+        }
+
+        private func setDimmingMode(_ newMode: DimmingMode) {
+            let oldMode = currentDimmingMode
+            guard newMode != oldMode else { return }
+
+            switch newMode {
+            case .roomDark:
+                prismSessionManager.autoBrightnessOn = true
+                prismSessionManager.dimWhenDark = false
+                prismSessionManager.updateSettings(
+                    nameOfSetting: "autoBrightnessOn",
+                    value: 1
+                )
+
+            case .darkOutside:
+                prismSessionManager.dimWhenDark = true
+                prismSessionManager.autoBrightnessOn = false
+                prismSessionManager.updateSettings(
+                    nameOfSetting: "dimWhenDark",
+                    value: 1
+                )
+
+            case .manual:
+                prismSessionManager.autoBrightnessOn = false
+                prismSessionManager.dimWhenDark = false
+                prismSessionManager.brightness = 1
+                if oldMode == .darkOutside {
+                    prismSessionManager.updateSettings(
+                        nameOfSetting: "dimWhenDark",
+                        value: 0
+                    )
+                } else {
+                    prismSessionManager.updateSettings(
+                        nameOfSetting: "autoBrightnessOn",
+                        value: 0
+                    )
+                }
+            }
+        }
+
         var body: some View {
             Form {
-                Section(header: Text("Brightness")) {
-                    Toggle(
-                        "Auto Dimming",
-                        isOn: $prismSessionManager.autoBrightnessOn
-                    )
-                    .onChange(of: prismSessionManager.autoBrightnessOn) {
-                        oldValue,
-                        newValue in
-                        prismSessionManager.updateSettings(
-                            nameOfSetting: "autoBrightnessOn",
-                            value: (newValue == false ? 0 : 1)
+                Section(header: Text("Brightness & Dimming")) {
+                    Picker(
+                        "Dimming Mode",
+                        selection: Binding(
+                            get: { currentDimmingMode },
+                            set: { setDimmingMode($0) }
                         )
-                        if !newValue {
-                            prismSessionManager.brightness = 1
+                    ) {
+                        ForEach(availableDimmingModes) { mode in
+                            Text(mode.title).tag(mode)
                         }
                     }
+                    .pickerStyle(.segmented)
 
-                    if !prismSessionManager.autoBrightnessOn {
+                    Text(currentDimmingMode.description)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    if currentDimmingMode == .manual {
                         Slider(
                             value: $prismSessionManager.brightness,
                             in: 0...1
