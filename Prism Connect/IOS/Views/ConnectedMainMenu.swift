@@ -7,6 +7,8 @@
 import FoundationModels
 import SwiftUI
 import WeatherKit
+import Combine
+
 
 #if os(iOS)
     let heavyImpact = UIImpactFeedbackGenerator(style: .heavy)

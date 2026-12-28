@@ -8,7 +8,6 @@ import SwiftUI
 
 struct Pencil_SettingsView: View {
     @EnvironmentObject private var prismSessionManager: ClockSessionManager
-    @State var stepWatch: Float = 0.1
     
     // Computed property to check if the session is currently active or connecting
     private var isConnected: Bool {
@@ -41,41 +40,9 @@ struct Pencil_SettingsView: View {
                 }
                 
                 if !prismSessionManager.autoBrightnessOn {
-                    Slider(
-                        value: $prismSessionManager.brightness,
-                        in: 0...1
-                    )
-                    .onChange(of: prismSessionManager.brightness) { oldValue, newValue in
-                        if newValue > stepWatch + 0.1 {
-                            stepWatch = newValue
-                            
-                            if newValue > 0.90 {
-                                prismSessionManager.updateSettings(
-                                    nameOfSetting: "brightness",
-                                    value: 1.0
-                                )
-                            } else {
-                                prismSessionManager.updateSettings(
-                                    nameOfSetting: "brightness",
-                                    value: newValue
-                                )
-                            }
-                        } else if newValue < stepWatch - 0.1 {
-                            stepWatch = newValue
-                            
-                            if newValue < 0.1 {
-                                prismSessionManager.updateSettings(
-                                    nameOfSetting: "brightness",
-                                    value: 0
-                                )
-                            } else {
-                                prismSessionManager.updateSettings(
-                                    nameOfSetting: "brightness",
-                                    value: newValue
-                                )
-                            }
-                        }
-                    }
+                    #if os(iOS)
+                    BrightnessSlider()
+                    #endif
                 }
             }
             

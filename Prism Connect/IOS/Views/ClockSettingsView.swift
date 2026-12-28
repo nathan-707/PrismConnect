@@ -19,11 +19,11 @@
         var title: String {
             switch self {
             case .manual:
-                return "Manual"
+                return "Custom"
             case .roomDark:
-                return "Room Dark"
+                return "Room is Dark"
             case .darkOutside:
-                return "Dark Out"
+                return "Dark Outside"
             }
         }
 
@@ -32,16 +32,15 @@
             case .manual:
                 return "Set a fixed brightness level below."
             case .roomDark:
-                return "Dims when the clock's light sensor detects a dark room."
+                return "Dims only when the clock's light sensor detects a dark room."
             case .darkOutside:
-                return "Dims when it's dark outside at your home weather location."
+                return "Dims only when it's dusk or night outside at your home weather location."
             }
         }
     }
 
     struct ClockSettingsView: View {
         @EnvironmentObject private var prismSessionManager: ClockSessionManager
-        @State var stepWatch: Float = 0.1
 
         private var availableDimmingModes: [DimmingMode] {
             if prismSessionManager.supportsDimWhenDark {
@@ -122,45 +121,7 @@
                         .foregroundStyle(.secondary)
 
                     if currentDimmingMode == .manual {
-                        Slider(
-                            value: $prismSessionManager.brightness,
-                            in: 0...1
-                        )
-
-                        .onChange(of: prismSessionManager.brightness) {
-                            oldValue,
-                            newValue in
-
-                            if newValue > stepWatch + 0.1 {
-                                stepWatch = newValue
-
-                                if newValue > 0.90 {
-                                    prismSessionManager.updateSettings(
-                                        nameOfSetting: "brightness",
-                                        value: 1.0
-                                    )
-                                } else {
-                                    prismSessionManager.updateSettings(
-                                        nameOfSetting: "brightness",
-                                        value: newValue
-                                    )
-                                }
-                            } else if newValue < stepWatch - 0.1 {
-                                stepWatch = newValue
-
-                                if newValue < 0.1 {
-                                    prismSessionManager.updateSettings(
-                                        nameOfSetting: "brightness",
-                                        value: 0
-                                    )
-                                } else {
-                                    prismSessionManager.updateSettings(
-                                        nameOfSetting: "brightness",
-                                        value: newValue
-                                    )
-                                }
-                            }
-                        }
+                        BrightnessSlider()
                     }
                 }
 
@@ -297,6 +258,69 @@
         }
     }
 
+    struct BrightnessSlider: View {
+        @EnvironmentObject private var prismSessionManager: ClockSessionManager
+        @State private var lastSent: Float?
+        @State private var userValue: Float = 1
+        @State private var pendingSend: Task<Void, Never>?
+
+        var body: some View {
+            Slider(
+                value: Binding(
+                    get: { prismSessionManager.brightness },
+                    set: { userChanged(to: $0) }
+                ),
+                in: 0...1
+            ) { editing in
+                if editing {
+                    if pendingSend == nil {
+                        lastSent = prismSessionManager.brightness
+                    }
+                } else {
+                    flush()
+                }
+            }
+            .onDisappear { flush() }
+        }
+
+        private func userChanged(to newValue: Float) {
+            let reference = lastSent ?? prismSessionManager.brightness
+            lastSent = reference
+            userValue = newValue
+            prismSessionManager.brightness = newValue
+
+            if abs(newValue - reference) >= 0.1 {
+                send(newValue)
+                return
+            }
+
+            // Make sure the value the user settles on is always delivered.
+            pendingSend?.cancel()
+            pendingSend = Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(300))
+                guard !Task.isCancelled else { return }
+                flush()
+            }
+        }
+
+        private func flush() {
+            guard pendingSend != nil else { return }
+            send(userValue)
+        }
+
+        private func send(_ value: Float) {
+            pendingSend?.cancel()
+            pendingSend = nil
+
+            let output: Float = value > 0.9 ? 1 : (value < 0.1 ? 0 : value)
+            lastSent = output
+            prismSessionManager.updateSettings(
+                nameOfSetting: "brightness",
+                value: output
+            )
+        }
+    }
+
     struct LayoutPicker: View {
         @EnvironmentObject private var prismSessionManager: ClockSessionManager
         var body: some View {
@@ -396,7 +420,7 @@
             Text("9 AM").tag(9)
             Text("10 AM").tag(10)
             Text("11 AM").tag(11)
-            Text("12 AM").tag(12)
+            Text("12 PM").tag(12)
             Text("1 PM").tag(13)
             Text("2 PM").tag(14)
             Text("3 PM").tag(15)
