@@ -15,6 +15,7 @@ struct TeleportOptionsQuickMenu: View {
         VStack {
             if prismSessionManager.standalonemode_Mode == .teleportMode {
                 Button {
+                    prismSessionManager.worldTourIsOn = false
                     prismSessionManager.standalonemode_Mode = .home
                     prismSessionManager.presentSelectLocationView = false
 

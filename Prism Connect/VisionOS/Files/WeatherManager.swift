@@ -6,6 +6,8 @@
 ////
 //
 
+import WeatherKit
+
 enum WeatherLight: Int {
     case CLEAR_DAY,
         CLEAR_NIGHT,
@@ -90,7 +92,7 @@ enum AudioType {
 }
 
 func determineWeatherLight(
-    weatherMain: String,
+    condition: WeatherCondition,
     cloudCover: Double,
     precipitationIntensity: Double,
     daytime: Bool,
@@ -100,11 +102,11 @@ func determineWeatherLight(
     rainShower: Double = 0.3
 ) -> (WeatherLight, String) {
 
-    let lowerMain = weatherMain.lowercased()
     var description = ""
     var light: WeatherLight = .UNKNOWN
 
-    if lowerMain.contains("cloud") {
+    switch condition {
+    case .cloudy, .mostlyCloudy, .partlyCloudy:
         if cloudCover > 0.9 {
             description = "Overcast"
         } else if cloudCover > 0.5 {
@@ -113,13 +115,10 @@ func determineWeatherLight(
             description = "Scattered Clouds"
         }
         light = daytime ? .CLOUDS_DAY : .CLOUDS_NIGHT
-    } else if lowerMain.contains("smoke") {
+    case .smoky:
         description = "Smoke"
         light = .SMOKE
-    } else if lowerMain.contains("ash") {
-        description = "Ash"
-        light = .SMOKE
-    } else if lowerMain.contains("clear") {
+    case .clear, .mostlyClear:
         if daytime {
             description = "Clear and Sunny"
             light = .CLEAR_DAY
@@ -127,16 +126,17 @@ func determineWeatherLight(
             description = "Clear Sky"
             light = .CLEAR_NIGHT
         }
-    } else if lowerMain.contains("snow") {
+    case .snow, .heavySnow, .blowingSnow, .blizzard, .flurries, .sunFlurries,
+        .sleet, .wintryMix:
         light = .SNOW
-        if precipitationIntensity >= heavySnow {
+        if condition == .blizzard || precipitationIntensity >= heavySnow {
             description = "Heavy Snow"
         } else if precipitationIntensity > snowShower {
             description = "Snow Shower"
         } else {
             description = "Light Snow"
         }
-    } else if lowerMain.contains("rain") {
+    case .rain, .heavyRain, .freezingRain, .sunShowers, .hail, .tropicalStorm:
         light = .RAIN
         if precipitationIntensity > heavyRain {
             description = "Heavy Rain"
@@ -145,34 +145,51 @@ func determineWeatherLight(
         } else {
             description = "Light Rain"
         }
-    } else if lowerMain.contains("tornado") {
-        description = "TORNADO"
-        light = .TORNADO
-    } else if lowerMain.contains("drizzle") {
+    case .drizzle, .freezingDrizzle:
         description = "Drizzle"
         light = .DRIZZLE
-    } else if lowerMain.contains("thunderstorm") {
+    case .thunderstorms, .isolatedThunderstorms, .scatteredThunderstorms,
+        .strongStorms, .hurricane:
         description = "Thunderstorm"
         light = .THUNDERSTORM
-    } else if lowerMain.contains("mist") {
-        description = "Mist"
-        light = .MIST
-    } else if lowerMain.contains("fog") {
+    case .foggy:
         description = "Fog"
         light = .MIST
-    } else if lowerMain.contains("haze") {
+    case .haze:
         description = "Haze"
         light = .MIST
-    } else if lowerMain.contains("dust") {
+    case .blowingDust:
         description = "Dust"
         light = .DUST
-    } else if lowerMain.contains("wind") {
+    case .windy, .breezy:
         if cloudCover > 0.15 {
             description = "Wind and Clouds"
             light = daytime ? .CLOUDS_DAY : .CLOUDS_NIGHT
         } else {
             description = "Wind and Clear"
             light = daytime ? .CLEAR_DAY : .CLEAR_NIGHT
+        }
+    case .hot, .frigid:
+        if cloudCover > 0.5 {
+            description = "Cloudy"
+            light = daytime ? .CLOUDS_DAY : .CLOUDS_NIGHT
+        } else if daytime {
+            description = "Clear and Sunny"
+            light = .CLEAR_DAY
+        } else {
+            description = "Clear Sky"
+            light = .CLEAR_NIGHT
+        }
+    @unknown default:
+        if cloudCover > 0.5 {
+            description = "Cloudy"
+            light = daytime ? .CLOUDS_DAY : .CLOUDS_NIGHT
+        } else if daytime {
+            description = "Clear and Sunny"
+            light = .CLEAR_DAY
+        } else {
+            description = "Clear Sky"
+            light = .CLEAR_NIGHT
         }
     }
 

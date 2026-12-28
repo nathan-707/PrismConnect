@@ -75,6 +75,11 @@ class VirtualColorClock: NSObject, CLLocationManagerDelegate {
             return false
 
         case .authorizedWhenInUse, .authorizedAlways:
+            await MainActor.run {
+                if sessionManager?.locationDenied == true {
+                    sessionManager?.locationDenied = false
+                }
+            }
             if gotLocation {
 
                 return await fetchWeather(
@@ -192,6 +197,7 @@ class VirtualColorClock: NSObject, CLLocationManagerDelegate {
                                 weatherCache.weatherMain
                             currentWeather.weatherLight =
                                 weatherCache.weatherLight
+                            lastWorldTourSuccessFetchDate = Date()
                             sessionManager?.weatherRequestIsPending = false
                             return true
                         }
@@ -221,7 +227,7 @@ class VirtualColorClock: NSObject, CLLocationManagerDelegate {
                 weather.currentWeather.condition.description
 
             let (weatherLight, metaWeatherDescription) = determineWeatherLight(
-                weatherMain: weather.currentWeather.condition.description,
+                condition: weather.currentWeather.condition,
                 cloudCover: weather.currentWeather.cloudCover,
                 precipitationIntensity: weather.currentWeather
                     .precipitationIntensity.value,
@@ -335,6 +341,11 @@ class VirtualColorClock: NSObject, CLLocationManagerDelegate {
             break
         case .authorizedWhenInUse, .authorizedAlways:
             print("Authorized; requesting location…")
+            Task { @MainActor in
+                if sessionManager?.locationDenied == true {
+                    sessionManager?.locationDenied = false
+                }
+            }
             manager.requestLocation()
         case .denied, .restricted:
             print("Authorization denied/restricted.")

@@ -30,6 +30,7 @@ import SwiftUI
                             prismSessionManager.standalonemode_Mode =
                                 .teleportMode
 
+                            prismSessionManager.weatherRequestIsPending = true
                             prismSessionManager.getWeather(
                                 mode: .teleportMode,
                                 city: city
