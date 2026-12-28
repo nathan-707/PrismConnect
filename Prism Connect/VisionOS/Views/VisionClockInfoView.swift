@@ -159,6 +159,7 @@ import SwiftUI
 
         func teleportIsPending() -> Bool {
             if prismSessionManager.isStandaloneMode
+                && prismSessionManager.standalonemode_Mode == .teleportMode
                 && prismSessionManager.weatherRequestIsPending == true
                 && prismSessionManager.worldTourIsOn
                 || prismSessionManager.isStandaloneMode == false

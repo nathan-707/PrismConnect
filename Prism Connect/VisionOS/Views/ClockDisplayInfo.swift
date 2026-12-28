@@ -84,12 +84,9 @@ import SwiftUI
                                 prismSessionManager
                                     .failedGetHomeWeatherAttempts = 0
                                 Task {
-                                    // Safe to force unwrap to Int since validated as 5 digits
-                                    if let zipInt = Int(userZipCode) {
-                                        await printUserCoordinatesFromZip(
-                                            zipcode: zipInt
-                                        )
-                                    }
+                                    await printUserCoordinatesFromZip(
+                                        zipcode: userZipCode
+                                    )
                                 }
                             } label: {
                                 Text("Get Weather")
@@ -125,8 +122,7 @@ import SwiftUI
         }
 
         @MainActor
-        func printUserCoordinatesFromZip(zipcode: Int) async {
-            let zipString = String(zipcode)
+        func printUserCoordinatesFromZip(zipcode zipString: String) async {
             let query = "\(zipString), USA"
 
             // Build a local search request using natural language query

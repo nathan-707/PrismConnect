@@ -44,6 +44,8 @@ struct ClockVolume: View {
         }
         .onDisappear(){
             prismSessionManager.isShowingWeatherSpace = false
+            updateTimeTask?.cancel()
+            updateTimeTask = nil
         }
         .onChange(
             of: prismSessionManager.lastKnownLat,
@@ -65,22 +67,20 @@ struct ClockVolume: View {
             of: scenePhase,
             { oldValue, newValue in
                 if newValue == .active {  // app active. reschedule the get time and get weather task
-                    if getWeatherTask == nil
-                        || ((getWeatherTask?.isCancelled) != nil)
+                    if getWeatherTask?.isCancelled ?? true
                     {
                         getWeatherTask = getWeatherTaskSch(
                             prismSessionManager: prismSessionManager
                         )
                     }
 
-                    if updateTimeTask == nil
-                        || ((updateTimeTask?.isCancelled) != nil)
+                    if updateTimeTask?.isCancelled ?? true
                     {
                         updateTimeTask = updateTimeTaskSch()
                     }
                 } else {  // app not active. cancel all task.
                     getWeatherTask?.cancel()
-                    //                    updateTimeTask?.cancel()
+                    updateTimeTask?.cancel()
                 }
             }
         )
@@ -106,9 +106,11 @@ struct ClockVolume: View {
 
             prismSessionManager.getWeather(mode: .home, city: worldTourCity)
             keepTryingToGetWeatherTask = keepTryingToGetWeatherTaskSch()
+            getWeatherTask?.cancel()
             getWeatherTask = getWeatherTaskSch(
                 prismSessionManager: prismSessionManager
             )
+            updateTimeTask?.cancel()
             updateTimeTask = updateTimeTaskSch()
             initAudio()
         }
@@ -173,10 +175,10 @@ struct ClockVolume: View {
     }
 
     func updateTimeTaskSch() -> Task<Void, Never>? {
-        return Task {
+        return Task { @MainActor in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(1))
                 prismSessionManager.updateTime()
+                try? await Task.sleep(for: .seconds(1))
             }
         }
     }
@@ -257,8 +259,6 @@ func getWeatherTaskSch(prismSessionManager: ClockSessionManager) -> Task<
             }
 
             if prismSessionManager.standalonemode_Mode == .home
-                || prismSessionManager.standalonemode_Mode == .teleportMode
-                    && !prismSessionManager.worldTourIsOn
             {
                 if let last = lastHomeSuccessFetchDate {
                     let elapsed = Date().timeIntervalSince(last)
@@ -278,20 +278,38 @@ func getWeatherTaskSch(prismSessionManager: ClockSessionManager) -> Task<
                     }
                 }
 
-                if prismSessionManager.standalonemode_Mode == .home {
-                    prismSessionManager.getWeather(
-                        mode: .home,
-                        city: prismSessionManager.CurrentTeleportation
-                    )
-                } else {
-                    prismSessionManager.getWeather(
-                        mode: .teleportMode,
-                        city: prismSessionManager.CurrentTeleportation
-                    )
-                }
+                prismSessionManager.getWeather(
+                    mode: .home,
+                    city: prismSessionManager.CurrentTeleportation
+                )
 
                 print("called got weather. sleeping 3 seconds.(HOME MODE)")
 
+                try? await Task.sleep(for: .seconds(3))
+            }
+
+            // a single city selected.
+            else if prismSessionManager.standalonemode_Mode == .teleportMode
+                && !prismSessionManager.worldTourIsOn
+            {
+                let city = prismSessionManager.CurrentTeleportation
+                let last = ALL_CITIES.first(where: { $0 == city })?
+                    .lastWeatherFetch
+                let interval = defaultSettings.getWeatherInterval_Mins * 60
+
+                if prismSessionManager.weatherRequestIsPending {
+                    try? await Task.sleep(for: .seconds(1))
+                    continue
+                }
+
+                if let last, Date().timeIntervalSince(last) < interval,
+                    prismSessionManager.failedTeleport == false
+                {
+                    try? await Task.sleep(for: .seconds(1))
+                    continue
+                }
+
+                prismSessionManager.getWeather(mode: .teleportMode, city: city)
                 try? await Task.sleep(for: .seconds(3))
             }
 
@@ -334,6 +352,8 @@ func getWeatherTaskSch(prismSessionManager: ClockSessionManager) -> Task<
                     "called got weather. sleeping 3 seconds.(WORLD TOUR MODE)"
                 )
                 try? await Task.sleep(for: .seconds(3))
+            } else {
+                try? await Task.sleep(for: .seconds(1))
             }
         }
     }
